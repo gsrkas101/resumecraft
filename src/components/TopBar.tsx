@@ -39,7 +39,9 @@ export default function TopBar({
     const a = document.createElement('a');
     a.href = url;
     a.download = 'resumecraft-backup.json';
+    document.body.appendChild(a);
     a.click();
+    a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
     setMenuOpen(false);
   }
@@ -93,7 +95,14 @@ export default function TopBar({
                 <MenuItem
                   label="Load example resume"
                   onClick={() => {
-                    loadSample();
+                    const hasContent =
+                      data.personal.fullName.trim() !== '' ||
+                      data.summary.trim() !== '' ||
+                      data.experience.length > 0 ||
+                      data.education.length > 0;
+                    if (!hasContent || confirm('Replace your current content with the example resume?')) {
+                      loadSample();
+                    }
                     setMenuOpen(false);
                   }}
                 />
