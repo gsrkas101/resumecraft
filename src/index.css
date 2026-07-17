@@ -1,0 +1,24 @@
+@import 'tailwindcss';
+
+@font-face {
+  font-family: 'InterUI';
+  src: url('./fonts/files/Inter-Regular.ttf') format('truetype');
+  font-weight: 100 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'InterUI';
+  src: url('./fonts/files/Inter-Bold.ttf') format('truetype');
+  font-weight: 600 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: 'InterUI', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}

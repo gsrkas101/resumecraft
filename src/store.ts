@@ -1,0 +1,347 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import type { PersonalInfo, ResumeData, SectionConfig, ThemeSettings } from './types';
+import { customKey, DEFAULT_SECTION_ORDER } from './types';
+import { emptyResume, sampleResume } from './sampleData';
+import { getTemplate, TEMPLATES } from './templates/registry';
+import { FONT_OPTIONS } from './fonts/fonts';
+
+export type ListKey =
+  | 'experience'
+  | 'education'
+  | 'skills'
+  | 'projects'
+  | 'certifications'
+  | 'languages';
+
+const LIST_KEYS: ListKey[] = [
+  'experience',
+  'education',
+  'skills',
+  'projects',
+  'certifications',
+  'languages',
+];
+
+export const uid = (): string =>
+  typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : Math.random().toString(36).slice(2);
+
+const entryFactories: Record<ListKey, () => { id: string } & Record<string, string>> = {
+  experience: () => ({ id: uid(), role: '', company: '', location: '', startDate: '', endDate: '', bullets: '' }),
+  education: () => ({ id: uid(), school: '', degree: '', location: '', startDate: '', endDate: '', details: '' }),
+  skills: () => ({ id: uid(), label: '', items: '' }),
+  projects: () => ({ id: uid(), name: '', link: '', tech: '', description: '' }),
+  certifications: () => ({ id: uid(), name: '', issuer: '', date: '' }),
+  languages: () => ({ id: uid(), name: '', level: '' }),
+};
+
+function move<T>(arr: T[], from: number, to: number): T[] {
+  if (to < 0 || to >= arr.length || from === to) return arr;
+  const copy = [...arr];
+  const [item] = copy.splice(from, 1);
+  copy.splice(to, 0, item);
+  return copy;
+}
+
+function clamp(n: number, lo: number, hi: number, fallback: number): number {
+  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback;
+}
+
+export function defaultTheme(): ThemeSettings {
+  const t = getTemplate('classic');
+  return {
+    templateId: t.id,
+    accentColor: t.recommendedAccent,
+    fontFamily: t.recommendedFont,
+    fontSize: 10,
+    lineSpacing: 1.25,
+    margins: 'normal',
+    pageSize: 'letter',
+  };
+}
+
+/** Rebuild a ResumeData from untrusted/older input, dropping anything malformed. */
+export function normalizeData(raw: unknown): ResumeData {
+  const data = emptyResume();
+  if (!raw || typeof raw !== 'object') return data;
+  const r = raw as Record<string, any>;
+
+  if (r.personal && typeof r.personal === 'object') {
+    for (const k of Object.keys(data.personal) as (keyof PersonalInfo)[]) {
+      if (typeof r.personal[k] === 'string') data.personal[k] = r.personal[k];
+    }
+  }
+  data.summary = typeof r.summary === 'string' ? r.summary : '';
+
+  for (const key of LIST_KEYS) {
+    const arr = Array.isArray(r[key]) ? r[key] : [];
+    (data as any)[key] = arr
+      .filter((e: unknown) => e && typeof e === 'object')
+      .map((e: any) => {
+        const fresh = entryFactories[key]();
+        for (const f of Object.keys(fresh)) {
+          if (f !== 'id' && typeof e[f] === 'string') fresh[f] = e[f];
+        }
+        if (typeof e.id === 'string' && e.id) fresh.id = e.id;
+        return fresh;
+      });
+  }
+
+  data.customSections = Array.isArray(r.customSections)
+    ? r.customSections
+        .filter((c: unknown) => c && typeof c === 'object')
+        .map((c: any) => ({
+          id: typeof c.id === 'string' && c.id ? c.id : uid(),
+          title: typeof c.title === 'string' ? c.title : 'Custom Section',
+          items: Array.isArray(c.items)
+            ? c.items
+                .filter((i: unknown) => i && typeof i === 'object')
+                .map((i: any) => ({
+                  id: typeof i.id === 'string' && i.id ? i.id : uid(),
+                  heading: typeof i.heading === 'string' ? i.heading : '',
+                  subheading: typeof i.subheading === 'string' ? i.subheading : '',
+                  date: typeof i.date === 'string' ? i.date : '',
+                  description: typeof i.description === 'string' ? i.description : '',
+                }))
+            : [],
+        }))
+    : [];
+
+  // Keep stored order/visibility for keys that still exist; append anything missing.
+  const validKeys = new Set<string>([
+    ...DEFAULT_SECTION_ORDER,
+    ...data.customSections.map((c) => customKey(c.id)),
+  ]);
+  const stored = Array.isArray(r.sectionConfig) ? r.sectionConfig : [];
+  const cfg: SectionConfig[] = [];
+  for (const s of stored) {
+    if (s && typeof s.key === 'string' && validKeys.has(s.key) && !cfg.some((c) => c.key === s.key)) {
+      cfg.push({ key: s.key, visible: s.visible !== false });
+    }
+  }
+  for (const key of validKeys) {
+    if (!cfg.some((c) => c.key === key)) cfg.push({ key, visible: true });
+  }
+  data.sectionConfig = cfg;
+  return data;
+}
+
+export function normalizeTheme(raw: unknown): ThemeSettings {
+  const base = defaultTheme();
+  if (!raw || typeof raw !== 'object') return base;
+  const r = raw as Record<string, any>;
+  return {
+    templateId: TEMPLATES.some((t) => t.id === r.templateId) ? r.templateId : base.templateId,
+    accentColor:
+      typeof r.accentColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(r.accentColor)
+        ? r.accentColor
+        : base.accentColor,
+    fontFamily: FONT_OPTIONS.some((f) => f.id === r.fontFamily) ? r.fontFamily : base.fontFamily,
+    fontSize: clamp(Number(r.fontSize), 8.5, 12.5, base.fontSize),
+    lineSpacing: clamp(Number(r.lineSpacing), 1, 1.7, base.lineSpacing),
+    margins: r.margins === 'compact' || r.margins === 'relaxed' ? r.margins : 'normal',
+    pageSize: r.pageSize === 'a4' ? 'a4' : 'letter',
+  };
+}
+
+interface ResumeStore {
+  data: ResumeData;
+  theme: ThemeSettings;
+  setPersonal: (patch: Partial<PersonalInfo>) => void;
+  setSummary: (summary: string) => void;
+  addEntry: (list: ListKey) => void;
+  updateEntry: (list: ListKey, id: string, patch: Record<string, string>) => void;
+  removeEntry: (list: ListKey, id: string) => void;
+  moveEntry: (list: ListKey, id: string, dir: -1 | 1) => void;
+  addCustomSection: () => void;
+  renameCustomSection: (id: string, title: string) => void;
+  removeCustomSection: (id: string) => void;
+  addCustomItem: (sectionId: string) => void;
+  updateCustomItem: (sectionId: string, itemId: string, patch: Record<string, string>) => void;
+  removeCustomItem: (sectionId: string, itemId: string) => void;
+  moveCustomItem: (sectionId: string, itemId: string, dir: -1 | 1) => void;
+  toggleSection: (key: string) => void;
+  moveSection: (key: string, dir: -1 | 1) => void;
+  setTheme: (patch: Partial<ThemeSettings>) => void;
+  setTemplate: (templateId: string) => void;
+  loadSample: () => void;
+  clearAll: () => void;
+  importAll: (payload: unknown) => boolean;
+}
+
+export const useResume = create<ResumeStore>()(
+  persist(
+    (set) => ({
+      data: emptyResume(),
+      theme: defaultTheme(),
+
+      setPersonal: (patch) =>
+        set((s) => ({ data: { ...s.data, personal: { ...s.data.personal, ...patch } } })),
+
+      setSummary: (summary) => set((s) => ({ data: { ...s.data, summary } })),
+
+      addEntry: (list) =>
+        set((s) => ({
+          data: { ...s.data, [list]: [...(s.data[list] as any[]), entryFactories[list]()] },
+        })),
+
+      updateEntry: (list, id, patch) =>
+        set((s) => ({
+          data: {
+            ...s.data,
+            [list]: (s.data[list] as any[]).map((e) => (e.id === id ? { ...e, ...patch } : e)),
+          },
+        })),
+
+      removeEntry: (list, id) =>
+        set((s) => ({
+          data: { ...s.data, [list]: (s.data[list] as any[]).filter((e) => e.id !== id) },
+        })),
+
+      moveEntry: (list, id, dir) =>
+        set((s) => {
+          const arr = s.data[list] as any[];
+          const i = arr.findIndex((e) => e.id === id);
+          if (i < 0) return {};
+          return { data: { ...s.data, [list]: move(arr, i, i + dir) } };
+        }),
+
+      addCustomSection: () =>
+        set((s) => {
+          const id = uid();
+          return {
+            data: {
+              ...s.data,
+              customSections: [...s.data.customSections, { id, title: 'New Section', items: [] }],
+              sectionConfig: [...s.data.sectionConfig, { key: customKey(id), visible: true }],
+            },
+          };
+        }),
+
+      renameCustomSection: (id, title) =>
+        set((s) => ({
+          data: {
+            ...s.data,
+            customSections: s.data.customSections.map((c) => (c.id === id ? { ...c, title } : c)),
+          },
+        })),
+
+      removeCustomSection: (id) =>
+        set((s) => ({
+          data: {
+            ...s.data,
+            customSections: s.data.customSections.filter((c) => c.id !== id),
+            sectionConfig: s.data.sectionConfig.filter((c) => c.key !== customKey(id)),
+          },
+        })),
+
+      addCustomItem: (sectionId) =>
+        set((s) => ({
+          data: {
+            ...s.data,
+            customSections: s.data.customSections.map((c) =>
+              c.id === sectionId
+                ? {
+                    ...c,
+                    items: [
+                      ...c.items,
+                      { id: uid(), heading: '', subheading: '', date: '', description: '' },
+                    ],
+                  }
+                : c,
+            ),
+          },
+        })),
+
+      updateCustomItem: (sectionId, itemId, patch) =>
+        set((s) => ({
+          data: {
+            ...s.data,
+            customSections: s.data.customSections.map((c) =>
+              c.id === sectionId
+                ? { ...c, items: c.items.map((i) => (i.id === itemId ? { ...i, ...patch } : i)) }
+                : c,
+            ),
+          },
+        })),
+
+      removeCustomItem: (sectionId, itemId) =>
+        set((s) => ({
+          data: {
+            ...s.data,
+            customSections: s.data.customSections.map((c) =>
+              c.id === sectionId ? { ...c, items: c.items.filter((i) => i.id !== itemId) } : c,
+            ),
+          },
+        })),
+
+      moveCustomItem: (sectionId, itemId, dir) =>
+        set((s) => ({
+          data: {
+            ...s.data,
+            customSections: s.data.customSections.map((c) => {
+              if (c.id !== sectionId) return c;
+              const i = c.items.findIndex((it) => it.id === itemId);
+              if (i < 0) return c;
+              return { ...c, items: move(c.items, i, i + dir) };
+            }),
+          },
+        })),
+
+      toggleSection: (key) =>
+        set((s) => ({
+          data: {
+            ...s.data,
+            sectionConfig: s.data.sectionConfig.map((c) =>
+              c.key === key ? { ...c, visible: !c.visible } : c,
+            ),
+          },
+        })),
+
+      moveSection: (key, dir) =>
+        set((s) => {
+          const i = s.data.sectionConfig.findIndex((c) => c.key === key);
+          if (i < 0) return {};
+          return { data: { ...s.data, sectionConfig: move(s.data.sectionConfig, i, i + dir) } };
+        }),
+
+      setTheme: (patch) => set((s) => ({ theme: { ...s.theme, ...patch } })),
+
+      setTemplate: (templateId) =>
+        set((s) => {
+          const t = getTemplate(templateId);
+          return {
+            theme: {
+              ...s.theme,
+              templateId: t.id,
+              fontFamily: t.recommendedFont,
+              accentColor: t.recommendedAccent,
+            },
+          };
+        }),
+
+      loadSample: () => set({ data: JSON.parse(JSON.stringify(sampleResume)) as ResumeData }),
+
+      clearAll: () => set({ data: emptyResume() }),
+
+      importAll: (payload) => {
+        if (!payload || typeof payload !== 'object') return false;
+        const p = payload as Record<string, unknown>;
+        if (!p.data || typeof p.data !== 'object') return false;
+        set({ data: normalizeData(p.data), theme: normalizeTheme(p.theme) });
+        return true;
+      },
+    }),
+    {
+      name: 'resumecraft-v1',
+      partialize: (s) => ({ data: s.data, theme: s.theme }),
+      merge: (persisted, current) => {
+        if (!persisted || typeof persisted !== 'object') return current;
+        const p = persisted as Record<string, unknown>;
+        return { ...current, data: normalizeData(p.data), theme: normalizeTheme(p.theme) };
+      },
+    },
+  ),
+);
