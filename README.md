@@ -26,6 +26,8 @@ npm install
 npm run dev        # http://localhost:5173/resumecraft/
 npm run typecheck
 npm run build      # production build in dist/
+npm run preview    # serve dist/ locally
+node scripts/smoke.mjs [url]   # headless smoke test (preview render + PDF download)
 ```
 
 ## Deploy
