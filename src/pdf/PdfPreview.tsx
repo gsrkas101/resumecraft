@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { pdfjs } from './pdfjsSetup';
+import { ensurePdfjs, pdfjs } from './pdfjsSetup';
 import type { ResumeData, ThemeSettings } from '../types';
 import { renderPdfBlob } from './render';
 
@@ -37,6 +37,7 @@ export default function PdfPreview({ data, theme }: Props) {
     setRendering(true);
     const timer = setTimeout(async () => {
       try {
+        await ensurePdfjs();
         const blob = await renderPdfBlob(data, theme);
         if (gen !== generation.current) return;
         const buf = await blob.arrayBuffer();

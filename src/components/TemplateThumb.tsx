@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { pdfjs } from '../pdf/pdfjsSetup';
+import { ensurePdfjs, pdfjs } from '../pdf/pdfjsSetup';
 import { renderPdfBlob } from '../pdf/render';
 import { getTemplate } from '../templates/registry';
 import { sampleResume } from '../sampleData';
@@ -18,6 +18,7 @@ export default function TemplateThumb({ templateId }: { templateId: string }) {
     }
     let alive = true;
     (async () => {
+      await ensurePdfjs();
       const t = getTemplate(templateId);
       const theme: ThemeSettings = {
         templateId: t.id,
