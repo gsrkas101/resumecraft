@@ -23,7 +23,14 @@ export default function Modern({ data, theme }: TemplateProps) {
   const m = MARGINS[theme.margins];
   const dark = shade(accent, 0.45);
   const styles = StyleSheet.create({
-    page: { fontFamily: fontFamilyFor(theme.fontFamily), fontSize: fs, color: '#1f2937' },
+    // Vertical margins live on the page so they repeat on every page; padding on the
+    // columns would only apply to the first/last page of a wrapped resume.
+    page: {
+      fontFamily: fontFamilyFor(theme.fontFamily),
+      fontSize: fs,
+      color: '#1f2937',
+      paddingVertical: m,
+    },
     sidebarBg: {
       position: 'absolute',
       top: 0,
@@ -33,8 +40,8 @@ export default function Modern({ data, theme }: TemplateProps) {
       backgroundColor: tint(accent, 0.92),
     },
     row: { flexDirection: 'row' },
-    sidebar: { width: '32%', paddingVertical: m, paddingHorizontal: m * 0.55 },
-    main: { flex: 1, paddingVertical: m, paddingLeft: m * 0.6, paddingRight: m * 0.75 },
+    sidebar: { width: '32%', paddingHorizontal: m * 0.55 },
+    main: { flex: 1, paddingLeft: m * 0.6, paddingRight: m * 0.75 },
     name: { fontSize: fs * 1.9, fontWeight: 700, color: dark, lineHeight: 1.1 },
     jobTitle: { fontSize: fs * 1.0, color: '#374151', marginTop: 3, lineHeight: 1.3 },
     contactBlock: { marginTop: fs * 1.1 },

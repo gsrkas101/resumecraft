@@ -1,7 +1,6 @@
 import { pdf } from '@react-pdf/renderer';
 import type { ResumeData, ThemeSettings } from '../types';
 import { getTemplate } from '../templates/registry';
-import { displayName } from '../templates/shared';
 
 export function buildDocument(data: ResumeData, theme: ThemeSettings) {
   const Template = getTemplate(theme.templateId).component;
@@ -14,8 +13,9 @@ export async function renderPdfBlob(data: ResumeData, theme: ThemeSettings): Pro
 
 export async function downloadPdf(data: ResumeData, theme: ThemeSettings): Promise<void> {
   const blob = await renderPdfBlob(data, theme);
-  const base = `${displayName(data)} Resume`
-    .replace(/[^\w\- ]+/g, '')
+  // Keep letters/digits from any script ("José García" → "José-García-Resume").
+  const base = `${data.personal.fullName} Resume`
+    .replace(/[^\p{L}\p{M}\p{N}_\- ]+/gu, '')
     .trim()
     .replace(/\s+/g, '-');
   const url = URL.createObjectURL(blob);

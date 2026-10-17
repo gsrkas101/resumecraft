@@ -150,6 +150,21 @@ export function sectionTitle(data: ResumeData, key: string): string {
   return BUILTIN_SECTION_LABELS[key as BuiltinSectionKey] ?? key;
 }
 
+/** True if the user has entered anything at all (used to guard destructive replaces). */
+export function hasAnyContent(data: ResumeData): boolean {
+  return (
+    Object.values(data.personal).some((v) => v.trim() !== '') ||
+    data.summary.trim() !== '' ||
+    data.experience.length > 0 ||
+    data.education.length > 0 ||
+    data.skills.length > 0 ||
+    data.projects.length > 0 ||
+    data.certifications.length > 0 ||
+    data.languages.length > 0 ||
+    data.customSections.length > 0
+  );
+}
+
 export function sectionHasContent(data: ResumeData, key: string): boolean {
   switch (key) {
     case 'summary':

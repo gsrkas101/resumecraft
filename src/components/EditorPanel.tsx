@@ -99,6 +99,7 @@ function ListSection<T extends { id: string }>({
 
 function SectionCard({
   title,
+  onRename,
   headerExtra,
   visible,
   collapsed,
@@ -111,7 +112,9 @@ function SectionCard({
   onRemove,
   children,
 }: {
-  title: React.ReactNode;
+  title: string;
+  /** Makes the title an editable input (custom sections) */
+  onRename?: (title: string) => void;
   headerExtra?: React.ReactNode;
   visible: boolean;
   collapsed: boolean;
@@ -124,20 +127,41 @@ function SectionCard({
   onRemove?: () => void;
   children: React.ReactNode;
 }) {
+  const chevron = (
+    <IconChevronDown
+      className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${collapsed ? '-rotate-90' : ''}`}
+    />
+  );
   return (
     <section
       className={`mb-3 rounded-xl border border-slate-200 bg-white shadow-sm ${visible ? '' : 'opacity-60'}`}
     >
       <div className="flex items-center gap-1 px-3 py-2.5">
-        <button
-          onClick={onToggleCollapsed}
-          className="flex min-w-0 flex-1 items-center gap-2 text-left"
-        >
-          <IconChevronDown
-            className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${collapsed ? '-rotate-90' : ''}`}
-          />
-          <span className="truncate text-sm font-semibold text-slate-800">{title}</span>
-        </button>
+        {onRename ? (
+          // The input must not live inside the toggle <button> (invalid nesting).
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <button
+              onClick={onToggleCollapsed}
+              aria-label={collapsed ? 'Expand section' : 'Collapse section'}
+            >
+              {chevron}
+            </button>
+            <input
+              className="w-full max-w-[14rem] rounded border border-transparent bg-transparent px-1 py-0.5 text-sm font-semibold text-slate-800 hover:border-slate-200 focus:border-indigo-400 focus:outline-none"
+              value={title}
+              onChange={(e) => onRename(e.target.value)}
+              aria-label="Section title"
+            />
+          </div>
+        ) : (
+          <button
+            onClick={onToggleCollapsed}
+            className="flex min-w-0 flex-1 items-center gap-2 text-left"
+          >
+            {chevron}
+            <span className="truncate text-sm font-semibold text-slate-800">{title}</span>
+          </button>
+        )}
         {headerExtra}
         <button
           className={iconBtn}
@@ -486,18 +510,8 @@ export default function EditorPanel() {
                   }
                 : undefined
             }
-            title={
-              custom ? (
-                <input
-                  className="w-full max-w-[14rem] rounded border border-transparent bg-transparent px-1 py-0.5 text-sm font-semibold text-slate-800 hover:border-slate-200 focus:border-indigo-400 focus:outline-none"
-                  value={custom.title}
-                  onChange={(e) => renameCustomSection(custom.id, e.target.value)}
-                  onClick={(e) => e.stopPropagation()}
-                />
-              ) : (
-                sectionTitle(data, key)
-              )
-            }
+            title={custom ? custom.title : sectionTitle(data, key)}
+            onRename={custom ? (title) => renameCustomSection(custom.id, title) : undefined}
           >
             {custom ? <CustomSectionBody section={custom} /> : <SectionBody sectionKey={key} />}
           </SectionCard>

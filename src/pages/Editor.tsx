@@ -41,7 +41,9 @@ export default function Editor() {
           <EditorPanel />
         </div>
         <div
-          className={`w-full min-w-0 flex-1 overflow-y-auto bg-slate-200/70 p-3 sm:p-5 lg:block ${
+          // Stable gutter: otherwise the scrollbar appearing narrows the preview, which
+          // re-renders it shorter, which can remove the scrollbar again — a resize loop.
+          className={`w-full min-w-0 flex-1 overflow-y-auto bg-slate-200/70 p-3 [scrollbar-gutter:stable] sm:p-5 lg:block ${
             tab === 'preview' ? 'block' : 'hidden lg:block'
           }`}
         >

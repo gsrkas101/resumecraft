@@ -75,6 +75,14 @@ export function normalizeData(raw: unknown): ResumeData {
   }
   data.summary = typeof r.summary === 'string' ? r.summary : '';
 
+  // Entries are edited/moved/removed by id, so ids must be unique.
+  const seen = new Set<string>();
+  const uniqueId = (id: unknown): string => {
+    const next = typeof id === 'string' && id && !seen.has(id) ? id : uid();
+    seen.add(next);
+    return next;
+  };
+
   for (const key of LIST_KEYS) {
     const arr = Array.isArray(r[key]) ? r[key] : [];
     (data as any)[key] = arr
@@ -84,7 +92,7 @@ export function normalizeData(raw: unknown): ResumeData {
         for (const f of Object.keys(fresh)) {
           if (f !== 'id' && typeof e[f] === 'string') fresh[f] = e[f];
         }
-        if (typeof e.id === 'string' && e.id) fresh.id = e.id;
+        fresh.id = uniqueId(e.id);
         return fresh;
       });
   }
@@ -93,13 +101,13 @@ export function normalizeData(raw: unknown): ResumeData {
     ? r.customSections
         .filter((c: unknown) => c && typeof c === 'object')
         .map((c: any) => ({
-          id: typeof c.id === 'string' && c.id ? c.id : uid(),
+          id: uniqueId(c.id),
           title: typeof c.title === 'string' ? c.title : 'Custom Section',
           items: Array.isArray(c.items)
             ? c.items
                 .filter((i: unknown) => i && typeof i === 'object')
                 .map((i: any) => ({
-                  id: typeof i.id === 'string' && i.id ? i.id : uid(),
+                  id: uniqueId(i.id),
                   heading: typeof i.heading === 'string' ? i.heading : '',
                   subheading: typeof i.subheading === 'string' ? i.subheading : '',
                   date: typeof i.date === 'string' ? i.date : '',
@@ -140,7 +148,7 @@ export function normalizeTheme(raw: unknown): ThemeSettings {
         : base.accentColor,
     fontFamily: FONT_OPTIONS.some((f) => f.id === r.fontFamily) ? r.fontFamily : base.fontFamily,
     fontSize: clamp(Number(r.fontSize), 8.5, 12.5, base.fontSize),
-    lineSpacing: clamp(Number(r.lineSpacing), 1, 1.7, base.lineSpacing),
+    lineSpacing: clamp(Number(r.lineSpacing), 1, 1.6, base.lineSpacing),
     margins: r.margins === 'compact' || r.margins === 'relaxed' ? r.margins : 'normal',
     pageSize: r.pageSize === 'a4' ? 'a4' : 'letter',
   };

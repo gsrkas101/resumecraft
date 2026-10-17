@@ -42,32 +42,29 @@ export default function PdfPreview({ data, theme }: Props) {
         if (gen !== generation.current) return;
         const buf = await blob.arrayBuffer();
         const doc = await pdfjs.getDocument({ data: new Uint8Array(buf) }).promise;
-        if (gen !== generation.current) {
+        try {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const frag = document.createDocumentFragment();
+          for (let i = 1; i <= doc.numPages; i++) {
+            if (gen !== generation.current) return;
+            const page = await doc.getPage(i);
+            const base = page.getViewport({ scale: 1 });
+            const vp = page.getViewport({ scale: (width / base.width) * dpr });
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.floor(vp.width);
+            canvas.height = Math.floor(vp.height);
+            canvas.style.width = `${width}px`;
+            canvas.style.height = `${Math.floor(vp.height / dpr)}px`;
+            await page.render({ canvas, viewport: vp }).promise;
+            frag.appendChild(canvas);
+          }
+          if (gen !== generation.current) return;
+          pagesRef.current?.replaceChildren(frag);
+          setPageCount(doc.numPages);
+          setError(null);
+        } finally {
           void doc.destroy();
-          return;
         }
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const frag = document.createDocumentFragment();
-        for (let i = 1; i <= doc.numPages; i++) {
-          const page = await doc.getPage(i);
-          const base = page.getViewport({ scale: 1 });
-          const vp = page.getViewport({ scale: (width / base.width) * dpr });
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.floor(vp.width);
-          canvas.height = Math.floor(vp.height);
-          canvas.style.width = `${width}px`;
-          canvas.style.height = `${Math.floor(vp.height / dpr)}px`;
-          await page.render({ canvas, viewport: vp }).promise;
-          frag.appendChild(canvas);
-        }
-        if (gen !== generation.current) {
-          void doc.destroy();
-          return;
-        }
-        pagesRef.current?.replaceChildren(frag);
-        setPageCount(doc.numPages);
-        setError(null);
-        void doc.destroy();
       } catch (err) {
         if (gen === generation.current) {
           setError(err instanceof Error ? err.message : String(err));

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { downloadPdf } from '../pdf/render';
 import { useResume } from '../store';
 import { getTemplate } from '../templates/registry';
+import { hasAnyContent } from '../types';
 import { IconDots, IconDownload, IconLayout, IconSliders } from './icons';
 
 export default function TopBar({
@@ -95,12 +96,10 @@ export default function TopBar({
                 <MenuItem
                   label="Load example resume"
                   onClick={() => {
-                    const hasContent =
-                      data.personal.fullName.trim() !== '' ||
-                      data.summary.trim() !== '' ||
-                      data.experience.length > 0 ||
-                      data.education.length > 0;
-                    if (!hasContent || confirm('Replace your current content with the example resume?')) {
+                    if (
+                      !hasAnyContent(data) ||
+                      confirm('Replace your current content with the example resume?')
+                    ) {
                       loadSample();
                     }
                     setMenuOpen(false);
@@ -111,6 +110,8 @@ export default function TopBar({
                   label="Import data (JSON)"
                   onClick={() => {
                     fileRef.current?.click();
+                    // Close now: cancelling the file dialog fires no change event.
+                    setMenuOpen(false);
                   }}
                 />
                 <div className="my-1 border-t border-slate-100" />
@@ -136,7 +137,6 @@ export default function TopBar({
               const f = e.target.files?.[0];
               if (f) void handleImportFile(f);
               e.target.value = '';
-              setMenuOpen(false);
             }}
           />
         </div>
