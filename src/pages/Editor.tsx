@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import CustomizePanel from '../components/CustomizePanel';
 import EditorPanel from '../components/EditorPanel';
 import TemplateModal from '../components/TemplateModal';
 import TopBar from '../components/TopBar';
+import { redo, undo } from '../history';
 import PdfPreview from '../pdf/PdfPreview';
 import { useResume } from '../store';
 
@@ -12,6 +13,24 @@ export default function Editor() {
   const [tab, setTab] = useState<'edit' | 'preview'>('edit');
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
+
+  // App-wide undo/redo, including while typing (inputs are controlled, so their
+  // native undo would fight the store anyway).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        undo();
+      } else if ((k === 'z' && e.shiftKey) || k === 'y') {
+        e.preventDefault();
+        redo();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const tabBtn = (active: boolean) =>
     `flex-1 border-b-2 py-2 text-sm font-semibold transition ${

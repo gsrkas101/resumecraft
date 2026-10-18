@@ -123,3 +123,45 @@ export const IconTrash = ({ className }: IconProps) => (
     <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
   </svg>
 );
+
+export const IconUndo = ({ className }: IconProps) => (
+  <svg {...base(className)}>
+    <path d="M9 14 4 9l5-5" />
+    <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+  </svg>
+);
+
+export const IconRedo = ({ className }: IconProps) => (
+  <svg {...base(className)}>
+    <path d="m15 14 5-5-5-5" />
+    <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
+  </svg>
+);
+
+export const IconCopy = ({ className }: IconProps) => (
+  <svg {...base(className)}>
+    <rect x="9" y="9" width="13" height="13" rx="2" />
+    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+  </svg>
+);
+
+export const IconPencil = ({ className }: IconProps) => (
+  <svg {...base(className)}>
+    <path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+  </svg>
+);
+
+export const IconCheck = ({ className }: IconProps) => (
+  <svg {...base(className)}>
+    <path d="M20 6 9 17l-5-5" />
+  </svg>
+);
+
+export const IconFile = ({ className }: IconProps) => (
+  <svg {...base(className)}>
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+    <path d="M14 2v6h6" />
+    <path d="M16 13H8" />
+    <path d="M16 17H8" />
+  </svg>
+);

@@ -16,8 +16,21 @@ export function pageSizeFor(theme: ThemeSettings): 'LETTER' | 'A4' {
 export function lines(text: string): string[] {
   return text
     .split('\n')
-    .map((l) => l.trim().replace(/^[-–—•*]\s*/, ''))
+    .map((l) => {
+      const t = l.trim();
+      // "* item" / "*item" are bullets; "**bold**" / "*italic*" at line start are formatting.
+      if (/^\*[^*\s]/.test(t) && !t.slice(1).includes('*')) return t.slice(1);
+      return t.replace(/^(?:[-–—•]\s*|\*\s+)/, '');
+    })
     .filter(Boolean);
+}
+
+/** Inline formatting markers: `**bold**` and `*italic*` (no spaces just inside the stars). */
+export const INLINE_MARK = /(\*\*[^*\n]+?\*\*|\*[^*\s](?:[^*\n]*?[^*\s])?\*)/g;
+
+/** Remove inline formatting markers, keeping the text (for plain-text export). */
+export function stripMarks(text: string): string {
+  return text.replace(INLINE_MARK, (m) => (m.startsWith('**') ? m.slice(2, -2) : m.slice(1, -1)));
 }
 
 export function dateRange(start: string, end: string): string {
@@ -42,6 +55,21 @@ export function joinParts(parts: (string | undefined)[], sep: string): string {
     .map((p) => (p ?? '').trim())
     .filter(Boolean)
     .join(sep);
+}
+
+/** Copy of the data with entries the user hid (but kept) removed, ready to render. */
+export function withoutHiddenEntries(data: ResumeData): ResumeData {
+  const shown = <T extends { hidden?: boolean }>(arr: T[]) => arr.filter((e) => !e.hidden);
+  return {
+    ...data,
+    experience: shown(data.experience),
+    education: shown(data.education),
+    skills: shown(data.skills),
+    projects: shown(data.projects),
+    certifications: shown(data.certifications),
+    languages: shown(data.languages),
+    customSections: data.customSections.map((c) => ({ ...c, items: shown(c.items) })),
+  };
 }
 
 /** Section keys that are visible and actually have content, in user order. */

@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import type { ListKey } from '../store';
 import { useResume } from '../store';
-import type { CustomSection } from '../types';
-import { customSectionByKey, sectionTitle } from '../types';
+import type { BuiltinSectionKey, CustomSection } from '../types';
+import { BUILTIN_SECTION_LABELS, customSectionByKey } from '../types';
 import { TextArea, TextInput } from './fields';
+import ResumeSwitcher from './ResumeSwitcher';
 import {
   IconArrowDown,
   IconArrowUp,
   IconChevronDown,
+  IconCopy,
   IconEye,
   IconEyeOff,
   IconPlus,
@@ -18,30 +20,80 @@ import {
 const iconBtn =
   'rounded p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:opacity-30 disabled:hover:bg-transparent';
 
-function EntryControls({
-  onUp,
-  onDown,
-  onRemove,
+const FORMAT_HINT = 'One bullet point per line. Use **bold** or *italic* for emphasis.';
+
+/** One entry in a list section: a header (label + controls) over its form fields. */
+function EntryCard({
+  label,
+  hidden,
   canUp,
   canDown,
+  onUp,
+  onDown,
+  onToggleHidden,
+  onDuplicate,
+  onRemove,
+  children,
 }: {
-  onUp: () => void;
-  onDown: () => void;
-  onRemove: () => void;
+  label: string;
+  hidden: boolean;
   canUp: boolean;
   canDown: boolean;
+  onUp: () => void;
+  onDown: () => void;
+  onToggleHidden: () => void;
+  onDuplicate: () => void;
+  onRemove: () => void;
+  children: React.ReactNode;
 }) {
+  const [collapsed, setCollapsed] = useState(false);
+  const sm = 'h-3.5 w-3.5';
   return (
-    <div className="absolute right-2 top-2 flex gap-0.5">
-      <button className={iconBtn} onClick={onUp} disabled={!canUp} aria-label="Move up">
-        <IconArrowUp className="h-3.5 w-3.5" />
-      </button>
-      <button className={iconBtn} onClick={onDown} disabled={!canDown} aria-label="Move down">
-        <IconArrowDown className="h-3.5 w-3.5" />
-      </button>
-      <button className={iconBtn} onClick={onRemove} aria-label="Remove">
-        <IconX className="h-3.5 w-3.5" />
-      </button>
+    <div className={`mb-3 rounded-lg border border-slate-200 ${hidden ? 'bg-slate-50' : 'bg-white'}`}>
+      <div className="flex items-center gap-0.5 py-1 pl-2 pr-1.5">
+        <button
+          onClick={() => setCollapsed((v) => !v)}
+          className="flex min-w-0 flex-1 items-center gap-1.5 py-0.5 text-left"
+          aria-label={collapsed ? `Expand ${label}` : `Collapse ${label}`}
+        >
+          <IconChevronDown
+            className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform ${collapsed ? '-rotate-90' : ''}`}
+          />
+          <span
+            className={`truncate text-xs font-medium ${hidden ? 'text-slate-400 line-through' : 'text-slate-600'}`}
+          >
+            {label}
+          </span>
+          {hidden ? (
+            <span className="shrink-0 rounded bg-slate-200 px-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+              Hidden
+            </span>
+          ) : null}
+        </button>
+        <button
+          className={iconBtn}
+          onClick={onToggleHidden}
+          aria-label={hidden ? 'Show entry on resume' : 'Hide entry on resume'}
+          title={hidden ? 'Show on resume' : 'Hide on resume (keeps it here)'}
+        >
+          {hidden ? <IconEyeOff className={sm} /> : <IconEye className={sm} />}
+        </button>
+        <button className={iconBtn} onClick={onDuplicate} aria-label="Duplicate entry" title="Duplicate">
+          <IconCopy className={sm} />
+        </button>
+        <button className={iconBtn} onClick={onUp} disabled={!canUp} aria-label="Move up">
+          <IconArrowUp className={sm} />
+        </button>
+        <button className={iconBtn} onClick={onDown} disabled={!canDown} aria-label="Move down">
+          <IconArrowDown className={sm} />
+        </button>
+        <button className={iconBtn} onClick={onRemove} aria-label="Remove">
+          <IconX className={sm} />
+        </button>
+      </div>
+      {!collapsed ? (
+        <div className={`border-t border-slate-100 p-3 ${hidden ? 'opacity-60' : ''}`}>{children}</div>
+      ) : null}
     </div>
   );
 }
@@ -58,37 +110,41 @@ function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
   );
 }
 
-function EntryCard({ children }: { children: React.ReactNode }) {
-  return <div className="relative mb-3 rounded-lg border border-slate-200 p-3 pr-16">{children}</div>;
-}
-
-/** Generic list-section body: maps entries to a form and wires move/remove/add. */
-function ListSection<T extends { id: string }>({
+/** Generic list-section body: maps entries to a form and wires move/hide/copy/remove/add. */
+function ListSection<T extends { id: string; hidden?: boolean }>({
   list,
   items,
   addLabel,
+  itemLabel,
   renderFields,
 }: {
   list: ListKey;
   items: T[];
   addLabel: string;
+  itemLabel: (item: T) => string;
   renderFields: (item: T, update: (patch: Record<string, string>) => void) => React.ReactNode;
 }) {
   const addEntry = useResume((s) => s.addEntry);
   const updateEntry = useResume((s) => s.updateEntry);
   const removeEntry = useResume((s) => s.removeEntry);
   const moveEntry = useResume((s) => s.moveEntry);
+  const duplicateEntry = useResume((s) => s.duplicateEntry);
+  const toggleEntryHidden = useResume((s) => s.toggleEntryHidden);
   return (
     <>
       {items.map((item, i) => (
-        <EntryCard key={item.id}>
-          <EntryControls
-            canUp={i > 0}
-            canDown={i < items.length - 1}
-            onUp={() => moveEntry(list, item.id, -1)}
-            onDown={() => moveEntry(list, item.id, 1)}
-            onRemove={() => removeEntry(list, item.id)}
-          />
+        <EntryCard
+          key={item.id}
+          label={itemLabel(item)}
+          hidden={!!item.hidden}
+          canUp={i > 0}
+          canDown={i < items.length - 1}
+          onUp={() => moveEntry(list, item.id, -1)}
+          onDown={() => moveEntry(list, item.id, 1)}
+          onToggleHidden={() => toggleEntryHidden(list, item.id)}
+          onDuplicate={() => duplicateEntry(list, item.id)}
+          onRemove={() => removeEntry(list, item.id)}
+        >
           {renderFields(item, (patch) => updateEntry(list, item.id, patch))}
         </EntryCard>
       ))}
@@ -99,6 +155,7 @@ function ListSection<T extends { id: string }>({
 
 function SectionCard({
   title,
+  placeholder,
   onRename,
   headerExtra,
   visible,
@@ -113,8 +170,9 @@ function SectionCard({
   children,
 }: {
   title: string;
-  /** Makes the title an editable input (custom sections) */
-  onRename?: (title: string) => void;
+  /** Shown when the title is cleared (the default heading it falls back to) */
+  placeholder?: string;
+  onRename: (title: string) => void;
   headerExtra?: React.ReactNode;
   visible: boolean;
   collapsed: boolean;
@@ -137,31 +195,30 @@ function SectionCard({
       className={`mb-3 rounded-xl border border-slate-200 bg-white shadow-sm ${visible ? '' : 'opacity-60'}`}
     >
       <div className="flex items-center gap-1 px-3 py-2.5">
-        {onRename ? (
-          // The input must not live inside the toggle <button> (invalid nesting).
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            <button
-              onClick={onToggleCollapsed}
-              aria-label={collapsed ? 'Expand section' : 'Collapse section'}
-            >
-              {chevron}
-            </button>
-            <input
-              className="w-full max-w-[14rem] rounded border border-transparent bg-transparent px-1 py-0.5 text-sm font-semibold text-slate-800 hover:border-slate-200 focus:border-indigo-400 focus:outline-none"
-              value={title}
-              onChange={(e) => onRename(e.target.value)}
-              aria-label="Section title"
-            />
-          </div>
-        ) : (
+        {/* The input must not live inside the toggle <button> (invalid nesting). */}
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           <button
             onClick={onToggleCollapsed}
-            className="flex min-w-0 flex-1 items-center gap-2 text-left"
+            aria-label={collapsed ? 'Expand section' : 'Collapse section'}
           >
             {chevron}
-            <span className="truncate text-sm font-semibold text-slate-800">{title}</span>
           </button>
-        )}
+          <input
+            className="w-56 min-w-0 shrink rounded border border-transparent bg-transparent px-1 py-0.5 text-sm font-semibold text-slate-800 placeholder:text-slate-800 hover:border-slate-200 focus:border-indigo-400 focus:outline-none focus:placeholder:text-slate-400"
+            value={title}
+            placeholder={placeholder}
+            onChange={(e) => onRename(e.target.value)}
+            aria-label="Section title"
+            title="Click to rename this section"
+          />
+          {/* The rest of the header still toggles the section, as the title used to. */}
+          <button
+            className="h-6 min-w-4 flex-1"
+            onClick={onToggleCollapsed}
+            tabIndex={-1}
+            aria-hidden="true"
+          />
+        </div>
         {headerExtra}
         <button
           className={iconBtn}
@@ -276,6 +333,7 @@ function SectionBody({ sectionKey }: { sectionKey: string }) {
           onChange={setSummary}
           rows={4}
           placeholder="A short paragraph highlighting your experience, strengths, and what you're looking for."
+          hint="Use **bold** or *italic* for emphasis."
         />
       );
     case 'experience':
@@ -284,6 +342,7 @@ function SectionBody({ sectionKey }: { sectionKey: string }) {
           list="experience"
           items={data.experience}
           addLabel="Add position"
+          itemLabel={(e) => [e.role, e.company].map((x) => x.trim()).filter(Boolean).join(' · ') || 'New position'}
           renderFields={(e, update) => (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <TextInput label="Job title" value={e.role} onChange={(role) => update({ role })} placeholder="Software Engineer" />
@@ -300,7 +359,7 @@ function SectionBody({ sectionKey }: { sectionKey: string }) {
                 onChange={(bullets) => update({ bullets })}
                 rows={4}
                 placeholder={'Shipped X that improved Y by Z%\nLed a team of N engineers…'}
-                hint="One bullet point per line."
+                hint={FORMAT_HINT}
               />
             </div>
           )}
@@ -312,6 +371,7 @@ function SectionBody({ sectionKey }: { sectionKey: string }) {
           list="education"
           items={data.education}
           addLabel="Add education"
+          itemLabel={(e) => e.degree.trim() || e.school.trim() || 'New education'}
           renderFields={(e, update) => (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <TextInput label="School" value={e.school} onChange={(school) => update({ school })} placeholder="University of…" />
@@ -328,6 +388,7 @@ function SectionBody({ sectionKey }: { sectionKey: string }) {
                 onChange={(details) => update({ details })}
                 rows={2}
                 placeholder="GPA, honors, relevant coursework…"
+                hint={FORMAT_HINT}
               />
             </div>
           )}
@@ -339,6 +400,7 @@ function SectionBody({ sectionKey }: { sectionKey: string }) {
           list="skills"
           items={data.skills}
           addLabel="Add skill group"
+          itemLabel={(g) => g.label.trim() || 'Skill group'}
           renderFields={(g, update) => (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[9rem_1fr]">
               <TextInput label="Group" value={g.label} onChange={(label) => update({ label })} placeholder="Languages" />
@@ -358,6 +420,7 @@ function SectionBody({ sectionKey }: { sectionKey: string }) {
           list="projects"
           items={data.projects}
           addLabel="Add project"
+          itemLabel={(p) => p.name.trim() || 'New project'}
           renderFields={(p, update) => (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <TextInput label="Project name" value={p.name} onChange={(name) => update({ name })} placeholder="OpenBudget" />
@@ -375,7 +438,7 @@ function SectionBody({ sectionKey }: { sectionKey: string }) {
                 value={p.description}
                 onChange={(description) => update({ description })}
                 rows={3}
-                hint="One bullet point per line."
+                hint={FORMAT_HINT}
               />
             </div>
           )}
@@ -387,6 +450,7 @@ function SectionBody({ sectionKey }: { sectionKey: string }) {
           list="certifications"
           items={data.certifications}
           addLabel="Add certification"
+          itemLabel={(c) => c.name.trim() || 'New certification'}
           renderFields={(c, update) => (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               <TextInput
@@ -408,6 +472,7 @@ function SectionBody({ sectionKey }: { sectionKey: string }) {
           list="languages"
           items={data.languages}
           addLabel="Add language"
+          itemLabel={(l) => l.name.trim() || 'New language'}
           renderFields={(l, update) => (
             <div className="grid grid-cols-2 gap-2.5">
               <TextInput label="Language" value={l.name} onChange={(name) => update({ name })} placeholder="English" />
@@ -426,17 +491,23 @@ function CustomSectionBody({ section }: { section: CustomSection }) {
   const updateCustomItem = useResume((s) => s.updateCustomItem);
   const removeCustomItem = useResume((s) => s.removeCustomItem);
   const moveCustomItem = useResume((s) => s.moveCustomItem);
+  const duplicateCustomItem = useResume((s) => s.duplicateCustomItem);
+  const toggleCustomItemHidden = useResume((s) => s.toggleCustomItemHidden);
   return (
     <>
       {section.items.map((item, i) => (
-        <EntryCard key={item.id}>
-          <EntryControls
-            canUp={i > 0}
-            canDown={i < section.items.length - 1}
-            onUp={() => moveCustomItem(section.id, item.id, -1)}
-            onDown={() => moveCustomItem(section.id, item.id, 1)}
-            onRemove={() => removeCustomItem(section.id, item.id)}
-          />
+        <EntryCard
+          key={item.id}
+          label={item.heading.trim() || item.subheading.trim() || 'New entry'}
+          hidden={!!item.hidden}
+          canUp={i > 0}
+          canDown={i < section.items.length - 1}
+          onUp={() => moveCustomItem(section.id, item.id, -1)}
+          onDown={() => moveCustomItem(section.id, item.id, 1)}
+          onToggleHidden={() => toggleCustomItemHidden(section.id, item.id)}
+          onDuplicate={() => duplicateCustomItem(section.id, item.id)}
+          onRemove={() => removeCustomItem(section.id, item.id)}
+        >
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <TextInput
               label="Title"
@@ -464,7 +535,7 @@ function CustomSectionBody({ section }: { section: CustomSection }) {
               value={item.description}
               onChange={(description) => updateCustomItem(section.id, item.id, { description })}
               rows={2}
-              hint="One bullet point per line."
+              hint={FORMAT_HINT}
             />
           </div>
         </EntryCard>
@@ -480,11 +551,12 @@ export default function EditorPanel() {
   const moveSection = useResume((s) => s.moveSection);
   const addCustomSection = useResume((s) => s.addCustomSection);
   const removeCustomSection = useResume((s) => s.removeCustomSection);
-  const renameCustomSection = useResume((s) => s.renameCustomSection);
+  const renameSection = useResume((s) => s.renameSection);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
   return (
     <div>
+      <ResumeSwitcher />
       <PersonalCard />
       {data.sectionConfig.map((cfg, i) => {
         const key = cfg.key;
@@ -510,8 +582,9 @@ export default function EditorPanel() {
                   }
                 : undefined
             }
-            title={custom ? custom.title : sectionTitle(data, key)}
-            onRename={custom ? (title) => renameCustomSection(custom.id, title) : undefined}
+            title={custom ? custom.title : (cfg.title ?? BUILTIN_SECTION_LABELS[key as BuiltinSectionKey])}
+            placeholder={custom ? 'Custom Section' : BUILTIN_SECTION_LABELS[key as BuiltinSectionKey]}
+            onRename={(title) => renameSection(key, title)}
           >
             {custom ? <CustomSectionBody section={custom} /> : <SectionBody sectionKey={key} />}
           </SectionCard>

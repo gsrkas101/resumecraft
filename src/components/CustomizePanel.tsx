@@ -1,5 +1,6 @@
 import { FONT_OPTIONS } from '../fonts/fonts';
-import { useResume } from '../store';
+import { defaultTheme, useResume } from '../store';
+import { getTemplate } from '../templates/registry';
 import type { MarginPreset } from '../types';
 
 const SWATCHES = [
@@ -139,6 +140,19 @@ export default function CustomizePanel({ open, onClose }: { open: boolean; onClo
           />
         </Row>
 
+        <Row label={`Section spacing — ${theme.sectionSpacing.toFixed(1)}×`}>
+          <input
+            type="range"
+            min={0.5}
+            max={1.8}
+            step={0.1}
+            value={theme.sectionSpacing}
+            onChange={(e) => setTheme({ sectionSpacing: Number(e.target.value) })}
+            className="w-full accent-indigo-600"
+            aria-label="Section spacing"
+          />
+        </Row>
+
         <Row label="Margins">
           <Segmented<MarginPreset>
             options={[
@@ -161,6 +175,22 @@ export default function CustomizePanel({ open, onClose }: { open: boolean; onClo
             onChange={(pageSize) => setTheme({ pageSize })}
           />
         </Row>
+
+        <button
+          onClick={() => {
+            const t = getTemplate(theme.templateId);
+            setTheme({
+              ...defaultTheme(),
+              templateId: t.id,
+              fontFamily: t.recommendedFont,
+              accentColor: t.recommendedAccent,
+              pageSize: theme.pageSize,
+            });
+          }}
+          className="w-full rounded-md border border-slate-200 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-700"
+        >
+          Reset to template defaults
+        </button>
       </div>
     </div>
   );

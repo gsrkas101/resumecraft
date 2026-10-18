@@ -1,5 +1,6 @@
 import { Document, Link, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
 import type { TemplateProps } from './shared';
+import { rich } from './rich';
 import {
   MARGINS,
   dateRange,
@@ -17,6 +18,7 @@ import { customSectionByKey, sectionTitle } from '../types';
 
 export default function Compact({ data, theme }: TemplateProps) {
   const fs = theme.fontSize;
+  const sp = theme.sectionSpacing;
   const accent = theme.accentColor;
   const m = MARGINS[theme.margins] * 0.8;
   const styles = StyleSheet.create({
@@ -32,7 +34,7 @@ export default function Compact({ data, theme }: TemplateProps) {
     jobTitle: { fontSize: fs * 1.0, color: accent, fontWeight: 700, marginTop: 1, lineHeight: 1.3 },
     contactCol: { alignItems: 'flex-end', justifyContent: 'center' },
     contactLine: { fontSize: fs * 0.75, color: '#4b5563', marginBottom: 2, lineHeight: 1.3 },
-    section: { marginTop: fs * 0.55 },
+    section: { marginTop: fs * 0.55 * sp },
     sectionTitleBar: {
       backgroundColor: tint(accent, 0.88),
       paddingVertical: 2.5,
@@ -46,7 +48,7 @@ export default function Compact({ data, theme }: TemplateProps) {
       letterSpacing: 1,
       color: shade(accent, 0.25),
     },
-    entry: { marginBottom: fs * 0.4 },
+    entry: { marginBottom: fs * 0.4 * sp },
     rowBetween: { flexDirection: 'row', justifyContent: 'space-between' },
     grow: { flex: 1, paddingRight: 8 },
     headerLine: { fontSize: fs * 0.95, lineHeight: 1.25 },
@@ -67,13 +69,13 @@ export default function Compact({ data, theme }: TemplateProps) {
   const Bullets = ({ text }: { text: string }) => {
     const items = lines(text);
     if (items.length === 0) return null;
-    if (items.length === 1) return <Text style={styles.para}>{items[0]}</Text>;
+    if (items.length === 1) return <Text style={styles.para}>{rich(items[0])}</Text>;
     return (
       <>
         {items.map((l, i) => (
           <View key={i} style={styles.bulletRow} wrap={false}>
             <Text style={styles.bulletDot}>•</Text>
-            <Text style={styles.bulletText}>{l}</Text>
+            <Text style={styles.bulletText}>{rich(l)}</Text>
           </View>
         ))}
       </>
@@ -115,7 +117,7 @@ export default function Compact({ data, theme }: TemplateProps) {
           <Section title={title}>
             {lines(data.summary).map((l, i) => (
               <Text key={i} style={styles.para}>
-                {l}
+                {rich(l)}
               </Text>
             ))}
           </Section>

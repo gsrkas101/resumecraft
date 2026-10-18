@@ -11,6 +11,8 @@ export interface PersonalInfo {
 
 export interface ExperienceEntry {
   id: string;
+  /** Kept in the editor but left off the resume */
+  hidden?: boolean;
   role: string;
   company: string;
   location: string;
@@ -22,6 +24,8 @@ export interface ExperienceEntry {
 
 export interface EducationEntry {
   id: string;
+  /** Kept in the editor but left off the resume */
+  hidden?: boolean;
   school: string;
   degree: string;
   location: string;
@@ -32,6 +36,8 @@ export interface EducationEntry {
 
 export interface SkillGroup {
   id: string;
+  /** Kept in the editor but left off the resume */
+  hidden?: boolean;
   label: string;
   /** Comma-separated list */
   items: string;
@@ -39,6 +45,8 @@ export interface SkillGroup {
 
 export interface ProjectEntry {
   id: string;
+  /** Kept in the editor but left off the resume */
+  hidden?: boolean;
   name: string;
   link: string;
   tech: string;
@@ -48,6 +56,8 @@ export interface ProjectEntry {
 
 export interface CertificationEntry {
   id: string;
+  /** Kept in the editor but left off the resume */
+  hidden?: boolean;
   name: string;
   issuer: string;
   date: string;
@@ -55,12 +65,16 @@ export interface CertificationEntry {
 
 export interface LanguageEntry {
   id: string;
+  /** Kept in the editor but left off the resume */
+  hidden?: boolean;
   name: string;
   level: string;
 }
 
 export interface CustomItem {
   id: string;
+  /** Kept in the editor but left off the resume */
+  hidden?: boolean;
   heading: string;
   subheading: string;
   date: string;
@@ -86,6 +100,8 @@ export interface SectionConfig {
   /** Builtin key or `custom-${customSection.id}` */
   key: string;
   visible: boolean;
+  /** User-chosen heading for builtin sections (custom sections keep theirs on the section) */
+  title?: string;
 }
 
 export interface ResumeData {
@@ -112,6 +128,8 @@ export interface ThemeSettings {
   fontSize: number;
   lineSpacing: number;
   margins: MarginPreset;
+  /** Multiplier on the gaps between sections and entries */
+  sectionSpacing: number;
   pageSize: 'letter' | 'a4';
 }
 
@@ -147,7 +165,8 @@ export function sectionTitle(data: ResumeData, key: string): string {
   if (key.startsWith('custom-')) {
     return customSectionByKey(data, key)?.title || 'Custom Section';
   }
-  return BUILTIN_SECTION_LABELS[key as BuiltinSectionKey] ?? key;
+  const custom = data.sectionConfig.find((c) => c.key === key)?.title?.trim();
+  return custom || (BUILTIN_SECTION_LABELS[key as BuiltinSectionKey] ?? key);
 }
 
 /** True if the user has entered anything at all (used to guard destructive replaces). */

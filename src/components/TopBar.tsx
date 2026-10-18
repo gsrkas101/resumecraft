@@ -1,10 +1,16 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { fileStem, saveBlob } from '../download';
+import { resumeToPlainText } from '../export/plainText';
+import { redo, undo, useHistory } from '../history';
 import { downloadPdf } from '../pdf/render';
 import { useResume } from '../store';
 import { getTemplate } from '../templates/registry';
 import { hasAnyContent } from '../types';
-import { IconDots, IconDownload, IconLayout, IconSliders } from './icons';
+import { IconDots, IconDownload, IconLayout, IconRedo, IconSliders, IconUndo } from './icons';
+
+const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+const mod = isMac ? '⌘' : 'Ctrl+';
 
 export default function TopBar({
   onOpenTemplates,
@@ -18,9 +24,18 @@ export default function TopBar({
   const loadSample = useResume((s) => s.loadSample);
   const clearAll = useResume((s) => s.clearAll);
   const importAll = useResume((s) => s.importAll);
+  const resumeName = useResume((s) => s.resumes.find((r) => r.id === s.activeId)?.name ?? '');
+  const { canUndo, canRedo } = useHistory();
   const [menuOpen, setMenuOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 2200);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   async function handleDownload() {
     setDownloading(true);
@@ -34,16 +49,25 @@ export default function TopBar({
   }
 
   function exportJson() {
-    const payload = { app: 'resumecraft', version: 1, data, theme };
+    const payload = { app: 'resumecraft', version: 1, name: resumeName, data, theme };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'resumecraft-backup.json';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    saveBlob(blob, `${fileStem(resumeName, 'resumecraft-backup')}.json`);
+    setMenuOpen(false);
+  }
+
+  async function copyPlainText() {
+    setMenuOpen(false);
+    try {
+      await navigator.clipboard.writeText(resumeToPlainText(data));
+      setToast('Copied resume as plain text');
+    } catch {
+      setToast('Clipboard unavailable — use “Download as text” instead');
+    }
+  }
+
+  function downloadPlainText() {
+    const blob = new Blob([resumeToPlainText(data)], { type: 'text/plain;charset=utf-8' });
+    saveBlob(blob, `${fileStem(`${data.personal.fullName} Resume`, 'Resume')}.txt`);
     setMenuOpen(false);
   }
 
@@ -51,7 +75,8 @@ export default function TopBar({
     try {
       const text = await file.text();
       const ok = importAll(JSON.parse(text));
-      if (!ok) alert('That file does not look like a ResumeCraft backup.');
+      if (ok) setToast('Imported — it is now your open resume');
+      else alert('That file does not look like a ResumeCraft backup.');
     } catch {
       alert('Could not read that file — it is not valid JSON.');
     }
@@ -59,6 +84,8 @@ export default function TopBar({
 
   const btn =
     'inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50';
+  const histBtn =
+    'rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30 disabled:hover:bg-transparent';
 
   return (
     <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-slate-200 bg-white px-3 py-2">
@@ -75,12 +102,34 @@ export default function TopBar({
         </span>
       </Link>
 
-      <div className="ml-auto flex items-center gap-2">
-        <button onClick={onOpenTemplates} className={btn}>
-          <IconLayout />
-          <span className="hidden md:inline">Template:</span> {getTemplate(theme.templateId).name}
+      <div className="flex items-center">
+        <button
+          onClick={undo}
+          disabled={!canUndo}
+          className={histBtn}
+          aria-label="Undo"
+          title={`Undo (${mod}Z)`}
+        >
+          <IconUndo />
         </button>
-        <button onClick={onOpenCustomize} className={btn}>
+        <button
+          onClick={redo}
+          disabled={!canRedo}
+          className={histBtn}
+          aria-label="Redo"
+          title={`Redo (${isMac ? '⇧⌘Z' : 'Ctrl+Y'})`}
+        >
+          <IconRedo />
+        </button>
+      </div>
+
+      <div className="ml-auto flex items-center gap-2">
+        <button onClick={onOpenTemplates} className={btn} aria-label="Change template">
+          <IconLayout />
+          <span className="hidden md:inline">Template:</span>
+          <span className="hidden sm:inline">{getTemplate(theme.templateId).name}</span>
+        </button>
+        <button onClick={onOpenCustomize} className={btn} aria-label="Customize design">
           <IconSliders />
           <span className="hidden md:inline">Customize</span>
         </button>
@@ -92,7 +141,7 @@ export default function TopBar({
           {menuOpen ? (
             <>
               <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
-              <div className="absolute right-0 top-10 z-50 w-52 rounded-lg border border-slate-200 bg-white py-1 shadow-xl">
+              <div className="absolute right-0 top-10 z-50 w-56 rounded-lg border border-slate-200 bg-white py-1 shadow-xl">
                 <MenuItem
                   label="Load example resume"
                   onClick={() => {
@@ -105,9 +154,12 @@ export default function TopBar({
                     setMenuOpen(false);
                   }}
                 />
-                <MenuItem label="Export data (JSON)" onClick={exportJson} />
+                <MenuItem label="Copy as plain text" onClick={() => void copyPlainText()} />
+                <MenuItem label="Download as text (.txt)" onClick={downloadPlainText} />
+                <div className="my-1 border-t border-slate-100" />
+                <MenuItem label="Export backup (JSON)" onClick={exportJson} />
                 <MenuItem
-                  label="Import data (JSON)"
+                  label="Import backup (JSON)"
                   onClick={() => {
                     fileRef.current?.click();
                     // Close now: cancelling the file dialog fires no change event.
@@ -116,10 +168,10 @@ export default function TopBar({
                 />
                 <div className="my-1 border-t border-slate-100" />
                 <MenuItem
-                  label="Clear all data"
+                  label="Clear this resume"
                   danger
                   onClick={() => {
-                    if (confirm('Clear the entire resume? This cannot be undone.')) {
+                    if (confirm('Clear everything in this resume? (You can undo this.)')) {
                       clearAll();
                     }
                     setMenuOpen(false);
@@ -147,9 +199,24 @@ export default function TopBar({
           className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-3.5 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60"
         >
           <IconDownload />
-          {downloading ? 'Preparing…' : 'Download PDF'}
+          {downloading ? (
+            'Preparing…'
+          ) : (
+            <span>
+              <span className="hidden sm:inline">Download </span>PDF
+            </span>
+          )}
         </button>
       </div>
+
+      {toast ? (
+        <div
+          role="status"
+          className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-lg"
+        >
+          {toast}
+        </div>
+      ) : null}
     </header>
   );
 }

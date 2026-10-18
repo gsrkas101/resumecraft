@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ensurePdfjs, pdfjs } from '../pdf/pdfjsSetup';
 import { renderPdfBlob } from '../pdf/render';
+import { defaultTheme } from '../store';
 import { getTemplate } from '../templates/registry';
 import { sampleResume } from '../sampleData';
 import type { ThemeSettings } from '../types';
@@ -21,13 +22,10 @@ export default function TemplateThumb({ templateId }: { templateId: string }) {
       await ensurePdfjs();
       const t = getTemplate(templateId);
       const theme: ThemeSettings = {
+        ...defaultTheme(),
         templateId: t.id,
         accentColor: t.recommendedAccent,
         fontFamily: t.recommendedFont,
-        fontSize: 10,
-        lineSpacing: 1.25,
-        margins: 'normal',
-        pageSize: 'letter',
       };
       const blob = await renderPdfBlob(sampleResume, theme);
       const buf = await blob.arrayBuffer();

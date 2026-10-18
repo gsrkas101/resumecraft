@@ -1,5 +1,6 @@
 import { Document, Link, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
 import type { TemplateProps } from './shared';
+import { rich } from './rich';
 import {
   MARGINS,
   dateRange,
@@ -19,6 +20,7 @@ const SIDEBAR_KEYS = new Set(['skills', 'languages', 'certifications', 'educatio
 
 export default function Modern({ data, theme }: TemplateProps) {
   const fs = theme.fontSize;
+  const sp = theme.sectionSpacing;
   const accent = theme.accentColor;
   const m = MARGINS[theme.margins];
   const dark = shade(accent, 0.45);
@@ -46,7 +48,7 @@ export default function Modern({ data, theme }: TemplateProps) {
     jobTitle: { fontSize: fs * 1.0, color: '#374151', marginTop: 3, lineHeight: 1.3 },
     contactBlock: { marginTop: fs * 1.1 },
     contactItem: { fontSize: fs * 0.82, color: '#374151', marginBottom: 3, lineHeight: 1.3 },
-    sideSection: { marginTop: fs * 1.2 },
+    sideSection: { marginTop: fs * 1.2 * sp },
     sideTitle: {
       fontSize: fs * 0.8,
       fontWeight: 700,
@@ -55,11 +57,11 @@ export default function Modern({ data, theme }: TemplateProps) {
       color: dark,
       marginBottom: fs * 0.45,
     },
-    sideEntry: { marginBottom: fs * 0.55 },
+    sideEntry: { marginBottom: fs * 0.55 * sp },
     sideBold: { fontWeight: 700, fontSize: fs * 0.92, lineHeight: 1.25 },
     sideText: { fontSize: fs * 0.85, color: '#374151', lineHeight: 1.3 },
     sideMuted: { fontSize: fs * 0.78, color: '#6b7280', marginTop: 1, lineHeight: 1.3 },
-    section: { marginTop: fs * 1.0 },
+    section: { marginTop: fs * 1.0 * sp },
     firstSection: { marginTop: 0 },
     sectionTitle: {
       fontSize: fs * 0.95,
@@ -72,7 +74,7 @@ export default function Modern({ data, theme }: TemplateProps) {
       paddingBottom: 3,
       marginBottom: fs * 0.5,
     },
-    entry: { marginBottom: fs * 0.6 },
+    entry: { marginBottom: fs * 0.6 * sp },
     rowBetween: { flexDirection: 'row', justifyContent: 'space-between' },
     grow: { flex: 1, paddingRight: 8 },
     role: { fontWeight: 700, fontSize: fs * 1.02, lineHeight: 1.25 },
@@ -96,13 +98,13 @@ export default function Modern({ data, theme }: TemplateProps) {
   const Bullets = ({ text }: { text: string }) => {
     const items = lines(text);
     if (items.length === 0) return null;
-    if (items.length === 1) return <Text style={styles.para}>{items[0]}</Text>;
+    if (items.length === 1) return <Text style={styles.para}>{rich(items[0])}</Text>;
     return (
       <>
         {items.map((l, i) => (
           <View key={i} style={styles.bulletRow} wrap={false}>
             <Text style={styles.bulletDot}>•</Text>
-            <Text style={styles.bulletText}>{l}</Text>
+            <Text style={styles.bulletText}>{rich(l)}</Text>
           </View>
         ))}
       </>
@@ -193,7 +195,7 @@ export default function Modern({ data, theme }: TemplateProps) {
           <Wrap>
             {lines(data.summary).map((l, i) => (
               <Text key={i} style={styles.para}>
-                {l}
+                {rich(l)}
               </Text>
             ))}
           </Wrap>

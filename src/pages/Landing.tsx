@@ -47,7 +47,7 @@ const FEATURES = [
 const STEPS = [
   { n: '1', title: 'Pick a template', text: 'Six professional designs, from timeless serif to modern two-column.' },
   { n: '2', title: 'Fill in your details', text: 'Guided sections with a live preview that updates as you type.' },
-  { n: '3', title: 'Download your PDF', text: 'One click, ready to send. Come back anytime — your work is saved locally.' },
+  { n: '3', title: 'Download your PDF', text: 'One click, ready to send. Keep a tailored copy for every job — all saved locally.' },
 ];
 
 export default function Landing() {

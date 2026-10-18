@@ -7,9 +7,14 @@ Live at: https://gsrkas101.github.io/resumecraft/
 - 6 professional templates (Classic, Modern, Minimal, Professional, Elegant, Compact)
 - Live PDF preview that updates as you type
 - One-click download of a pixel-perfect, ATS-friendly PDF (real selectable text)
-- Customize accent color, font, text size, line spacing, margins, US Letter / A4
-- Reorder, hide, and add custom sections
-- Autosaves to your browser's localStorage; JSON export/import for backups
+- Customize accent color, font, text size, line spacing, section spacing, margins, US Letter / A4
+- Reorder, hide, rename, and add custom sections
+- Hide, duplicate, collapse, and reorder individual entries
+- Inline `**bold**` and `*italic*` in bullets and summary
+- Multiple resumes — create, duplicate (to tailor per job), rename, switch, delete
+- Undo / redo (Ctrl+Z, Ctrl+Y / ⇧⌘Z)
+- Copy or download a plain-text version for pasting into application forms
+- Autosaves to your browser's localStorage; JSON export/import for backups (imports open as a new resume)
 - 100% client-side — no server, no database, no analytics, no accounts
 
 ## Tech

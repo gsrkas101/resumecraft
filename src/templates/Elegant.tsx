@@ -1,5 +1,6 @@
 import { Document, Link, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
 import type { TemplateProps } from './shared';
+import { rich } from './rich';
 import {
   MARGINS,
   contactItems,
@@ -16,6 +17,7 @@ import { customSectionByKey, sectionTitle } from '../types';
 
 export default function Elegant({ data, theme }: TemplateProps) {
   const fs = theme.fontSize;
+  const sp = theme.sectionSpacing;
   const accent = theme.accentColor;
   const m = MARGINS[theme.margins];
   const styles = StyleSheet.create({
@@ -55,7 +57,7 @@ export default function Elegant({ data, theme }: TemplateProps) {
       textAlign: 'center',
       lineHeight: 1.4,
     },
-    section: { marginTop: fs * 1.2 },
+    section: { marginTop: fs * 1.2 * sp },
     sectionTitle: {
       fontSize: fs * 0.88,
       fontWeight: 700,
@@ -64,7 +66,7 @@ export default function Elegant({ data, theme }: TemplateProps) {
       color: accent,
       marginBottom: fs * 0.5,
     },
-    entry: { marginBottom: fs * 0.65 },
+    entry: { marginBottom: fs * 0.65 * sp },
     rowBetween: { flexDirection: 'row', justifyContent: 'space-between' },
     grow: { flex: 1, paddingRight: 8 },
     role: { fontWeight: 700, fontSize: fs, lineHeight: 1.3 },
@@ -80,13 +82,13 @@ export default function Elegant({ data, theme }: TemplateProps) {
   const Bullets = ({ text }: { text: string }) => {
     const items = lines(text);
     if (items.length === 0) return null;
-    if (items.length === 1) return <Text style={styles.para}>{items[0]}</Text>;
+    if (items.length === 1) return <Text style={styles.para}>{rich(items[0])}</Text>;
     return (
       <>
         {items.map((l, i) => (
           <View key={i} style={styles.bulletRow} wrap={false}>
             <Text style={styles.bulletDot}>•</Text>
-            <Text style={styles.bulletText}>{l}</Text>
+            <Text style={styles.bulletText}>{rich(l)}</Text>
           </View>
         ))}
       </>
@@ -128,7 +130,7 @@ export default function Elegant({ data, theme }: TemplateProps) {
           <Section title={title}>
             {lines(data.summary).map((l, i) => (
               <Text key={i} style={styles.para}>
-                {l}
+                {rich(l)}
               </Text>
             ))}
           </Section>

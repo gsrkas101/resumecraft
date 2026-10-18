@@ -1,5 +1,6 @@
 import { Document, Link, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
 import type { TemplateProps } from './shared';
+import { rich } from './rich';
 import {
   MARGINS,
   contactItems,
@@ -16,6 +17,7 @@ import { customSectionByKey, sectionTitle } from '../types';
 
 export default function Classic({ data, theme }: TemplateProps) {
   const fs = theme.fontSize;
+  const sp = theme.sectionSpacing;
   const accent = theme.accentColor;
   const styles = StyleSheet.create({
     page: {
@@ -34,7 +36,7 @@ export default function Classic({ data, theme }: TemplateProps) {
     name: { fontSize: fs * 2.1, fontWeight: 700, letterSpacing: 0.5, lineHeight: 1.1 },
     jobTitle: { fontSize: fs * 1.15, marginTop: 2, color: accent, lineHeight: 1.2 },
     contact: { fontSize: fs * 0.85, marginTop: 4, color: '#3c3c3c', lineHeight: 1.4 },
-    section: { marginTop: fs * 0.9 },
+    section: { marginTop: fs * 0.9 * sp },
     sectionTitle: {
       fontSize: fs * 0.95,
       fontWeight: 700,
@@ -45,7 +47,7 @@ export default function Classic({ data, theme }: TemplateProps) {
       paddingBottom: 2,
       marginBottom: fs * 0.45,
     },
-    entry: { marginBottom: fs * 0.55 },
+    entry: { marginBottom: fs * 0.55 * sp },
     rowBetween: { flexDirection: 'row', justifyContent: 'space-between' },
     grow: { flex: 1, paddingRight: 8 },
     bold: { fontWeight: 700 },
@@ -62,13 +64,13 @@ export default function Classic({ data, theme }: TemplateProps) {
   const Bullets = ({ text }: { text: string }) => {
     const items = lines(text);
     if (items.length === 0) return null;
-    if (items.length === 1) return <Text style={styles.para}>{items[0]}</Text>;
+    if (items.length === 1) return <Text style={styles.para}>{rich(items[0])}</Text>;
     return (
       <>
         {items.map((l, i) => (
           <View key={i} style={styles.bulletRow} wrap={false}>
             <Text style={styles.bulletDot}>•</Text>
-            <Text style={styles.bulletText}>{l}</Text>
+            <Text style={styles.bulletText}>{rich(l)}</Text>
           </View>
         ))}
       </>
@@ -110,7 +112,7 @@ export default function Classic({ data, theme }: TemplateProps) {
           <Section title={title}>
             {lines(data.summary).map((l, i) => (
               <Text key={i} style={styles.body}>
-                {l}
+                {rich(l)}
               </Text>
             ))}
           </Section>
